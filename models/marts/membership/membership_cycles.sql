@@ -1,8 +1,6 @@
--- Every membership cycle with its status in the member's history.
--- New: the account's earliest cycle on record. Reinstated: follows a Terminated cycle.
--- Renewing: any other paid cycle, even after a gap, as long as nothing was terminated between.
--- Terminated: the cycle's invoice was cancelled.
--- A record that ends before it starts is a migration leftover: kept, but never live.
+-- New = first cycle on record, Reinstated = follows a Terminated cycle,
+-- Terminated = invoice cancelled, Renewing = everything else that was paid.
+-- Records that end before they start are migration leftovers: kept, never live.
 -- Grain: one row per membership record.
 
 with

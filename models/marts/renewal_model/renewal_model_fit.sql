@@ -1,8 +1,6 @@
--- Fits the renewal model in SQL: L2 logistic regression by gradient descent with momentum,
--- one model per segment, matching scikit-learn's LogisticRegression(C=1).
--- Inputs are standardized before fitting; renewal_model_coefficients converts back.
--- Each settled year gets one version, kept forever (full_refresh is off).
--- final fold: learns from every settled year. backtest fold: holds the latest year out.
+-- L2 logistic regression by gradient descent with momentum, per segment.
+-- Same loss as sklearn LogisticRegression(C=1). Inputs standardized here, unscaled in renewal_model_coefficients.
+-- One version per settled year, never rebuilt (full_refresh off). backtest fold holds the latest year out.
 -- Grain: one row per version, fold and segment.
 
 {%- set inputs = renewal_model_inputs() %}

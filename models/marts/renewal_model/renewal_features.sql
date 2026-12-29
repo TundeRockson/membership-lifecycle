@@ -1,5 +1,4 @@
--- What each member looked like on each score date (each October 1, plus today): the inputs the renewal model reads.
--- Only what was known on the score date is used.
+-- Model inputs for each member on each score date, using only what was known that day.
 -- Grain: one row per member account per score date.
 
 with

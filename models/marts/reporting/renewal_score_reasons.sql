@@ -1,6 +1,5 @@
--- Why each member scores the way it does on its latest two score dates.
--- A reason's push is its weight times how far the member sits from the segment average.
--- Positive pushes raise lapse risk; the largest are the member's reasons.
+-- A reason's push is its weight times how far the member sits from its segment's average.
+-- Positive pushes raise lapse risk; the biggest ones are the member's reasons.
 -- Grain: one row per score row per input.
 
 with

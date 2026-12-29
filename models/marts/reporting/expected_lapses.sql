@@ -1,7 +1,5 @@
--- Expected lapses on each score date, with a likely range and, once known, what happened.
--- Expected lapses is the sum of every member's lapse chance. The range is where the total
--- lands 95 times in 100 if each chance is right (normal approximation).
--- Grain: one row per score date per segment, with 'all' for both segments together.
+-- Sum of every member's lapse chance on each score date, with a 95% range (normal approx).
+-- Grain: one row per score date per segment, 'all' for both together.
 
 with
 

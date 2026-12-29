@@ -1,5 +1,4 @@
--- The dates members are scored on: October 1 each year, predicting the next July 1 renewal,
--- plus the as-of date so today's score can be set against the official one.
+-- October 1 each year (official) plus the as-of date.
 -- Grain: one row per score date.
 
 with

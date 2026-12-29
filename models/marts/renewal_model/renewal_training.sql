@@ -1,7 +1,5 @@
--- What the renewal model learns from: score rows whose renewal outcome is known.
--- lapsed = 1 when no live cycle starts in the renewal's fiscal year and a Terminated one does.
--- A year with neither has no known outcome and is left out.
--- An outcome counts as known outcome_settle_months after the renewal date.
+-- Score rows with a known outcome. lapsed = 1 when no live cycle starts in the renewal's
+-- fiscal year and a Terminated one does; years with neither are dropped.
 -- Grain: one row per member account per score date.
 
 with

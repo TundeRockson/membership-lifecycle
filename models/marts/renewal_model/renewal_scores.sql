@@ -1,5 +1,4 @@
--- Lapse risk for every member on every score date, from the latest final model.
--- The newest score date is what the membership team works from.
+-- Lapse risk on every score date from the latest final model.
 -- Grain: one row per member account per score date.
 
 with

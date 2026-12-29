@@ -11,9 +11,6 @@
 <meta property="og:url" content="https://tunderockson.github.io/membership-retention/">
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/vega@5.30.0/build/vega.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/vega-lite@5.21.0/build/vega-lite.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/vega-embed@6.26.0/build/vega-embed.min.js"></script>
@@ -56,7 +53,7 @@
   --none: #6d6c69; --firm: #5a9be6;
 }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--page); color: var(--text); font: 14px/1.45 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; }
+body { margin: 0; background: var(--page); color: var(--text); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
 a { color: var(--link); }
 .wrap { max-width: 1320px; margin: 0 auto; padding: 0 32px 40px; }
 .masthead { background: var(--card); border-bottom: 1px solid var(--line); }
@@ -152,7 +149,7 @@ section[data-page] { display: none; }
 section[data-page].on { display: block; }
 .tip { position: fixed; pointer-events: none; background: var(--chrome); color: var(--page); font-size: 12px; padding: 6px 9px; border-radius: 6px; z-index: 10; display: none; max-width: 260px; }
 footer { margin-top: 20px; color: var(--muted); font-size: 12px; }
-#vg-tooltip-element { font-family: Inter, system-ui, sans-serif; }
+#vg-tooltip-element { font-family: system-ui, sans-serif; }
 @media (max-width: 1000px) {
   .split, .sim { grid-template-columns: minmax(0, 1fr); }
   .panel { position: static; }
@@ -350,7 +347,7 @@ const BANDS = ["High", "Elevated", "Typical"];
 
 function vlConfig() {
   return {
-    background: null, font: "Inter, system-ui, sans-serif", view: { stroke: null },
+    background: null, font: "system-ui, sans-serif", view: { stroke: null },
     axis: { labelColor: css("--muted"), titleColor: css("--muted"), labelFontSize: 11, titleFontSize: 11, titleFontWeight: 400,
             domainColor: css("--line"), tickColor: css("--line"), gridColor: css("--line") }
   };

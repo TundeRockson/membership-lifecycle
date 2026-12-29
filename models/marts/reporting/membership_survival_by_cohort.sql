@@ -1,5 +1,4 @@
--- Share of each joining class still a member on every October 1 since it joined.
--- Once a member's membership lapses it stays out of the count, even if it rejoins later.
+-- Share of each join year still a member on every October 1. Rejoining doesn't count.
 -- Grain: one row per join year per October 1.
 
 with

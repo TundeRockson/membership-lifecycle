@@ -1,5 +1,4 @@
--- Every current member with today's renewal chance next to its official October 1 score.
--- This is the list the membership team works from.
+-- Current members: today's renewal chance next to the October 1 score.
 -- Grain: one row per member account.
 
 with

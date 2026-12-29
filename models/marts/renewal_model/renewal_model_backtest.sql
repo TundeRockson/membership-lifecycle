@@ -1,6 +1,5 @@
--- How the backtest model did on the year it never saw: scored, ranked into deciles,
--- and compared with what actually happened.
--- Grain: one row per model version, segment ('all' included) and risk decile.
+-- Held out year scored by the backtest model, by risk decile.
+-- Grain: one row per version, segment ('all' included) and decile.
 
 with
 

@@ -1,6 +1,5 @@
--- How members in each risk band on October 1 fared at their next renewal.
--- Only renewals whose outcome has settled are counted.
--- Grain: one row per official score date per segment per risk band.
+-- How each October 1 risk band did at the next renewal. Settled renewals only.
+-- Grain: one row per official score date, segment and band.
 
 with
 
