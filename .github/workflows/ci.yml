@@ -1,0 +1,36 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      DBT_PROFILES_DIR: .
+      DO_NOT_TRACK: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install
+        run: pip install -r requirements.txt
+
+      - name: Generate synthetic data
+        run: python scripts/generate_data.py
+
+      # two builds a year apart, so the fit table holds two versions side by side
+      - name: Build as of December 2025
+        run: dbt build --vars '{as_of_date: "2025-12-28"}'
+
+      - name: Build as of December 2026
+        run: dbt build
+
+      - name: Check the in-SQL fit against scikit-learn
+        run: python scripts/validate_against_sklearn.py

@@ -1,0 +1,39 @@
+name: membership_retention
+version: "1.0.0"
+config-version: 2
+profile: membership_retention
+
+model-paths: ["models"]
+macro-paths: ["macros"]
+seed-paths: ["seeds"]
+test-paths: ["tests"]
+analysis-paths: ["analyses"]
+clean-targets: ["target", "dbt_packages"]
+
+vars:
+  # the day the data runs up to; fixed so every build gives the same answer
+  as_of_date: "2026-12-28"
+  # scores are taken each October 1, nine months before the July 1 renewal
+  official_score_month: 10
+  # months after a renewal date before its outcome counts as known
+  outcome_settle_months: 12
+  model_fit_steps: 600
+  model_fit_step_size: 1.0
+  model_fit_momentum: 0.85
+
+models:
+  membership_retention:
+    staging:
+      +materialized: view
+    intermediate:
+      +materialized: view
+    marts:
+      +materialized: table
+      renewal_model:
+        renewal_model_fit:
+          +materialized: incremental
+          +full_refresh: false
+
+seeds:
+  membership_retention:
+    +schema: seeds

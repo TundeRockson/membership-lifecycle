@@ -1,0 +1,14 @@
+version: 2
+
+models:
+  - name: int_activity_log
+    description: Every tracked action (event registrations, portal logins, newsletter opens and clicks) in one shape.
+    columns:
+      - name: activity_id
+        tests: [unique, not_null]
+
+  - name: int_score_dates
+    description: October 1 each year, when members are scored for the next July 1 renewal.
+    columns:
+      - name: score_date
+        tests: [unique, not_null]

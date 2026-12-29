@@ -1,0 +1,26 @@
+version: 2
+
+sources:
+  - name: crm
+    description: Raw exports from the Meridian Trade Council's CRM and member portal (synthetic).
+    meta:
+      external_location: "data/raw/{name}.parquet"
+    tables:
+      - name: accounts
+        description: Member and former member organizations.
+      - name: contacts
+        description: People who belong to an account.
+      - name: memberships
+        description: One invoice per account per membership cycle (July 1 to June 30).
+      - name: account_rep_history
+        description: Who served as each account's primary representative, and from when.
+      - name: volunteer_roles
+        description: Council and committee seats held by contacts.
+      - name: events
+        description: The annual congress and smaller practice programs.
+      - name: event_registrations
+        description: Contact registrations for events.
+      - name: portal_logins
+        description: Member portal sign-ins.
+      - name: email_events
+        description: Newsletter opens and clicks.

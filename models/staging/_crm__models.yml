@@ -1,0 +1,69 @@
+version: 2
+
+models:
+  - name: stg_crm__accounts
+    description: Member and former member organizations.
+    columns:
+      - name: account_id
+        tests: [unique, not_null]
+      - name: member_type
+        tests:
+          - accepted_values:
+              arguments: {values: ['firm', 'academic']}
+      - name: dues_tier
+        tests:
+          - accepted_values:
+              arguments: {values: ['standard', 'small_firm', 'nonprofit']}
+
+  - name: stg_crm__contacts
+    description: People at member organizations, with deleted records removed.
+    columns:
+      - name: contact_id
+        tests: [unique, not_null]
+      - name: account_id
+        tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('stg_crm__accounts'), field: account_id}
+
+  - name: stg_crm__memberships
+    description: One invoice per account per membership cycle.
+    columns:
+      - name: membership_id
+        tests: [unique, not_null]
+      - name: invoice_status
+        tests:
+          - accepted_values:
+              arguments: {values: ['paid', 'open', 'cancelled']}
+
+  - name: stg_crm__account_rep_history
+    description: Each account's primary representative over time.
+
+  - name: stg_crm__volunteer_roles
+    description: Council and committee seats.
+    columns:
+      - name: role_type
+        tests:
+          - accepted_values:
+              arguments: {values: ['board', 'committee']}
+
+  - name: stg_crm__events
+    columns:
+      - name: event_id
+        tests: [unique, not_null]
+
+  - name: stg_crm__event_registrations
+    description: Confirmed event registrations only.
+    columns:
+      - name: registration_id
+        tests: [unique, not_null]
+
+  - name: stg_crm__portal_logins
+    columns:
+      - name: login_id
+        tests: [unique, not_null]
+
+  - name: stg_crm__email_events
+    columns:
+      - name: email_event_id
+        tests: [unique, not_null]

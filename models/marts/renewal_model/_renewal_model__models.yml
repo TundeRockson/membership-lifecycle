@@ -1,0 +1,56 @@
+version: 2
+
+models:
+  - name: renewal_features
+    description: What each member looked like on each October 1 score date. Only facts known on that date are used.
+    columns:
+      - name: score_row_id
+        tests: [unique, not_null]
+      - name: segment
+        tests:
+          - accepted_values:
+              arguments: {values: ['firm', 'academic']}
+
+  - name: renewal_training
+    description: Score rows whose renewal outcome has settled, with lapsed = 1 when the member did not renew.
+    columns:
+      - name: score_row_id
+        tests: [unique, not_null]
+      - name: lapsed
+        tests:
+          - accepted_values:
+              arguments: {values: [0, 1]}
+
+  - name: renewal_model_fit
+    description: >
+      L2 logistic regression fitted in SQL by gradient descent with momentum, one model per segment.
+      Versioned by the last settled renewal year and never rebuilt, so every past version stays on record.
+    columns:
+      - name: model_id
+        tests: [unique, not_null]
+      - name: max_gradient
+        description: Largest gradient component at the fitted weights. Near zero means the fit converged.
+
+  - name: renewal_model_coefficients
+    description: Fitted weights on each input's own scale, with odds ratios for reading.
+    tests:
+      - unique_combination:
+          arguments: {columns: ['model_id', 'input_name']}
+    columns:
+      - name: input_name
+        tests:
+          - relationships:
+              arguments: {to: ref('renewal_model_inputs'), field: feature}
+              config:
+                where: "input_name != 'intercept'"
+
+  - name: renewal_model_backtest
+    description: The backtest model scored on the year it never saw, by risk decile, with AUC.
+
+  - name: renewal_scores
+    description: Lapse risk for every member on every score date from the latest final model.
+    columns:
+      - name: score_row_id
+        tests: [unique, not_null]
+      - name: lapse_probability
+        tests: [not_null]

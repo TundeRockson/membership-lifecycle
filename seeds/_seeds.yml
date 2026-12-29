@@ -1,0 +1,8 @@
+version: 2
+
+seeds:
+  - name: renewal_model_inputs
+    description: Plain language description of each renewal model input.
+    columns:
+      - name: feature
+        tests: [unique, not_null]

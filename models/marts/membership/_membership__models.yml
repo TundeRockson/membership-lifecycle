@@ -1,0 +1,18 @@
+version: 2
+
+models:
+  - name: membership_cycles
+    description: >
+      Every membership record with its place in the account's history.
+      New is the first cycle on record, Renewing continues an unbroken history,
+      Reinstated follows a Terminated cycle, and Terminated means the invoice was cancelled.
+      Records that end before they start are migration leftovers: kept for audit, never live.
+    columns:
+      - name: membership_id
+        tests: [unique, not_null]
+      - name: membership_status
+        tests:
+          - accepted_values:
+              arguments: {values: ['New', 'Renewing', 'Reinstated', 'Terminated']}
+      - name: is_live
+        tests: [not_null]
