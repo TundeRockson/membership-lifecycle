@@ -158,7 +158,7 @@ tests/          convergence, no leakage, no overlapping memberships
 
 ## About
 
-Built by Tunde Rockson. I'm an analytics engineer working in dbt, SQL and PostgreSQL.
+Built by Tunde Rockson. I'm a data analyst/analytics engineer working in dbt, SQL and PostgreSQL.
 [LinkedIn](https://www.linkedin.com/in/akintunderockson/) · [GitHub](https://github.com/TundeRockson)
 
 © 2026 Akintunde Rockson. All rights reserved. You're welcome to read and run this code; please ask before reusing it.
