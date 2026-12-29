@@ -2,7 +2,7 @@ version: 2
 
 sources:
   - name: crm
-    description: Raw exports from the Meridian Trade Council's CRM and member portal (synthetic).
+    description: Raw exports from Company A's CRM and member portal (synthetic).
     meta:
       external_location: "data/raw/{name}.parquet"
     tables:

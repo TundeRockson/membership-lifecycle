@@ -1,4 +1,4 @@
-"""Generate synthetic raw data for the Meridian Trade Council, a fictional association.
+"""Generate synthetic raw data for Company A, a placeholder professional association.
 
 Every account carries a hidden engagement level that drifts year to year. It drives
 event attendance, portal logins, email clicks, volunteer roles and, through them,
@@ -21,16 +21,6 @@ OUT = Path(__file__).resolve().parents[1] / "data" / "raw"
 
 rng = np.random.default_rng(SEED)
 
-FIRST_NAMES = ["Ada", "Ben", "Carla", "Dev", "Elena", "Femi", "Grace", "Hiro", "Ines", "Jamal",
-               "Kofi", "Lena", "Mateo", "Nadia", "Omar", "Priya", "Quinn", "Rosa", "Sami", "Tara",
-               "Uche", "Vera", "Wes", "Xin", "Yara", "Zane"]
-LAST_NAMES = ["Abara", "Brooks", "Castillo", "Dang", "Eriksen", "Fofana", "Gupta", "Hale", "Ibe",
-              "Jensen", "Kim", "Lopez", "Mensah", "Novak", "Okafor", "Patel", "Quist", "Reyes",
-              "Sato", "Tran", "Usman", "Vance", "Wu", "Xavier", "Young", "Zhou"]
-WORDS = ["Harbor", "Summit", "Keystone", "Bluewater", "Granite", "Northline", "Cedar", "Ironwood",
-         "Lakeside", "Redfield", "Silverton", "Westbrook", "Crescent", "Pinecrest", "Riverbend"]
-SUFFIXES = ["Engineering", "Partners", "Consulting", "Group", "Industries", "Labs", "Institute",
-            "Works", "Systems", "Collaborative"]
 REGIONS = ["Americas", "Europe", "Asia Pacific", "Middle East and Africa"]
 
 
@@ -64,7 +54,7 @@ def make_accounts():
         size = int(np.clip(rng.lognormal(1.3, 0.6), 1, 25))
         rows.append(dict(
             account_id=f"A{i + 1:05d}",
-            account_name=f"{rng.choice(WORDS)} {rng.choice(WORDS)} {rng.choice(SUFFIXES)}",
+            account_name=f"Organization {i + 1:04d}",
             member_type=member_type,
             dues_tier=tier,
             region=rng.choice(REGIONS, p=[0.45, 0.25, 0.2, 0.1]),
@@ -83,7 +73,7 @@ def make_contacts(accounts):
             created = date(max(a.join_year, 2005), int(rng.integers(1, 13)), int(rng.integers(1, 28)))
             rows.append(dict(
                 contact_id=f"C{cid:06d}", account_id=a.account_id,
-                first_name=rng.choice(FIRST_NAMES), last_name=rng.choice(LAST_NAMES),
+                first_name="Contact", last_name=f"{cid:06d}",
                 job_title=rng.choice(["Director", "Manager", "Principal", "Analyst", "Professor",
                                       "Program Lead", "Vice President", "Coordinator"]),
                 created_at=ts(created), is_deleted=bool(rng.random() < 0.01),

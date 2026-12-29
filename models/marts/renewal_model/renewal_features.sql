@@ -1,4 +1,4 @@
--- What each member looked like on each score date: the inputs the renewal model reads.
+-- What each member looked like on each score date (each October 1, plus today): the inputs the renewal model reads.
 -- Only what was known on the score date is used.
 -- Grain: one row per member account per score date.
 
@@ -54,6 +54,7 @@ members_on_date as (
     select
         score_dates.score_date,
         score_dates.renewal_date,
+        score_dates.is_official,
         membership_cycles.account_id,
         membership_cycles.membership_status as current_status,
         -- late if unpaid at cycle start, judged only from what was known on the score date
@@ -143,6 +144,7 @@ final as (
         members_on_date.account_id,
         members_on_date.score_date,
         members_on_date.renewal_date,
+        members_on_date.is_official,
         accounts.member_type as segment,
         accounts.dues_tier,
         date_diff('year', accounts.original_join_date, members_on_date.renewal_date) as tenure_years,

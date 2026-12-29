@@ -1,0 +1,38 @@
+version: 2
+
+models:
+  - name: renewal_score_reasons
+    description: >
+      Each input's push on a member's lapse risk on today's and the last official score date:
+      its weight times how far the member sits from its segment's average. The largest pushes are the reasons shown.
+    tests:
+      - unique_combination:
+          arguments: {columns: ['score_row_id', 'input_name']}
+
+  - name: member_risk_today
+    description: Every current member with today's renewal chance, its official October 1 score, top reasons and recent activity.
+    columns:
+      - name: account_id
+        tests: [unique, not_null]
+      - name: risk_band
+        tests:
+          - accepted_values:
+              arguments: {values: ['High', 'Elevated', 'Typical']}
+
+  - name: expected_lapses
+    description: Expected lapses on each score date by segment, with a 95% range and the actual count once settled.
+    tests:
+      - unique_combination:
+          arguments: {columns: ['score_date', 'segment']}
+
+  - name: risk_band_outcomes
+    description: Members in each risk band on October 1 and how many lapsed at the next renewal, for settled renewals.
+    tests:
+      - unique_combination:
+          arguments: {columns: ['score_date', 'segment', 'risk_band']}
+
+  - name: membership_survival_by_cohort
+    description: Share of each joining class still a member, unbroken, on every October 1 since it joined.
+    tests:
+      - unique_combination:
+          arguments: {columns: ['join_fiscal_year', 'score_date']}

@@ -35,3 +35,8 @@ jobs:
 
       - name: Check the in-SQL fit against scikit-learn
         run: python scripts/validate_against_sklearn.py
+
+      - name: Check the dashboard data is current
+        run: |
+          python scripts/export_dashboard.py
+          git diff --exit-code docs/data.json

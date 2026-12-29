@@ -45,7 +45,8 @@ final as (
     from renewal_features
     inner join outcomes
         on outcomes.score_row_id = renewal_features.score_row_id
-    where (outcomes.has_live_cycle or outcomes.has_terminated_cycle)
+    where renewal_features.is_official
+      and (outcomes.has_live_cycle or outcomes.has_terminated_cycle)
       and renewal_features.renewal_date
         + interval ({{ var('outcome_settle_months') }}) month <= {{ as_of_date() }}
 

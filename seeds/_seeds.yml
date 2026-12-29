@@ -6,3 +6,7 @@ seeds:
     columns:
       - name: feature
         tests: [unique, not_null]
+      - name: reason_when_high
+        description: How a member's reason reads when it sits above its segment's average on this input.
+      - name: reason_when_low
+        description: How it reads when the member sits below average.

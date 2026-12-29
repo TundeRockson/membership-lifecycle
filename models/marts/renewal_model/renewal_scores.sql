@@ -41,6 +41,7 @@ scored as (
         renewal_features.segment,
         renewal_features.score_date,
         renewal_features.renewal_date,
+        renewal_features.is_official,
         latest_weights.model_id,
         1 / (1 + exp(-list_dot_product(
             latest_weights.weights,
@@ -52,6 +53,19 @@ scored as (
 
 ),
 
+-- rounding and the account id keep ties in the same order on every build
+ranked as (
+
+    select
+        *,
+        ntile(10) over (
+            partition by score_date
+            order by round(lapse_probability, 10) desc, account_id
+        ) as risk_decile
+    from scored
+
+),
+
 final as (
 
     select
@@ -60,16 +74,17 @@ final as (
         segment,
         score_date,
         renewal_date,
+        is_official,
         model_id,
         lapse_probability,
-        ntile(10) over (partition by score_date order by lapse_probability desc) as risk_decile,
+        risk_decile,
         case
-            when ntile(10) over (partition by score_date order by lapse_probability desc) = 1 then 'High'
-            when ntile(10) over (partition by score_date order by lapse_probability desc) <= 3 then 'Elevated'
+            when risk_decile = 1 then 'High'
+            when risk_decile <= 3 then 'Elevated'
             else 'Typical'
         end as risk_band,
         score_date = max(score_date) over () as is_current
-    from scored
+    from ranked
 
 )
 

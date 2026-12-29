@@ -65,8 +65,12 @@ ranked as (
 
     select
         *,
-        -- decile 1 holds the members the model thought most likely to lapse
-        ntile(10) over (partition by trained_through_year, segment order by lapse_probability desc) as risk_decile,
+        -- decile 1 holds the members the model thought most likely to lapse;
+        -- rounding and the account id keep ties in the same order on every build
+        ntile(10) over (
+            partition by trained_through_year, segment
+            order by round(lapse_probability, 10) desc, account_id
+        ) as risk_decile,
         rank() over (partition by trained_through_year, segment order by lapse_probability) as probability_rank
     from segments
 
