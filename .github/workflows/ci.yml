@@ -27,7 +27,8 @@ jobs:
 
       # two builds a year apart, so the fit table holds two versions side by side
       - name: Build as of December 2025
-        run: dbt build --vars '{as_of_date: "2025-12-28"}'
+        run: |
+          dbt build --vars '{as_of_date: "2025-12-28"}'
 
       - name: Build as of December 2026
         run: dbt build
