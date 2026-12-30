@@ -62,6 +62,7 @@ people as (
 
     select
         today.account_id,
+        contacts.contact_id,
         contacts.job_title,
         count(*) as actions,
         max(activity_log.activity_date) as last_seen
@@ -80,7 +81,7 @@ people_listed as (
 
     select
         account_id,
-        string_agg(job_title, ', ' order by actions desc, last_seen desc) as engaged_titles
+        string_agg(job_title, ', ' order by actions desc, last_seen desc, contact_id) as engaged_titles
     from people
     group by 1
 
@@ -94,7 +95,9 @@ latest_event as (
             today.account_id,
             events.event_name,
             events.event_start_date,
-            row_number() over (partition by today.account_id order by events.event_start_date desc) as event_number
+            row_number() over (
+                partition by today.account_id order by events.event_start_date desc, events.event_name
+            ) as event_number
         from today
         inner join contacts
             on contacts.account_id = today.account_id

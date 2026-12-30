@@ -103,6 +103,7 @@ signals = rows("""
     select 'Last active', case when is_active_last_90_days then 'In the last 90 days' else 'Quiet for 90 days' end,
            member_type, count(*), sum(joined_within_year)
     from settled group by all
+    order by 1, 2, 3
 """, window["trained_from"], window["trained_through"])
 
 newest_class = rows("""
