@@ -6,11 +6,11 @@ At its center is a renewal risk model built, versioned and backtested entirely i
 regression is fitted inside the warehouse by gradient descent in a recursive CTE, and it matches
 scikit-learn to within 0.0000003 on every coefficient.
 
-[Open the dashboard](https://tunderockson.github.io/membership-lifecycle/) to see prospects ranked by their
+[Open the dashboard](https://tunderockson.com/membership-lifecycle/) to see prospects ranked by their
 chance of joining, the early steps that go with a first renewal, expected lapses at the coming renewal,
 which members are at risk and why, and how both rankings did on years they never saw.
 
-[![Membership lifecycle dashboard](docs/dashboard.png)](https://tunderockson.github.io/membership-lifecycle/)
+[![Membership lifecycle dashboard](docs/dashboard.png)](https://tunderockson.com/membership-lifecycle/)
 
 The data is synthetic. Company A is a made-up professional association: 3,700 organizations (about 750 of
 them members at any time, and 1,500 prospects that engage without ever joining), 11,000 contacts, 404,000
