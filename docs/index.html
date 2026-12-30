@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Membership retention</title>
-<meta name="description" content="Which members are likely to lapse at the next renewal, why, and how far the score can be trusted. Synthetic data from the membership-retention project.">
-<meta property="og:title" content="Membership retention dashboard">
-<meta property="og:description" content="Expected lapses, the members at risk and why, and a backtest of the renewal model. Built with dbt on DuckDB, model fitted in SQL.">
-<meta property="og:image" content="https://tunderockson.github.io/membership-retention/dashboard.png">
-<meta property="og:url" content="https://tunderockson.github.io/membership-retention/">
+<title>Membership lifecycle</title>
+<meta name="description" content="Which prospects are likely to join, how new members are settling in, and which members are likely to lapse at the next renewal. Synthetic data from the membership-lifecycle project.">
+<meta property="og:title" content="Membership lifecycle dashboard">
+<meta property="og:description" content="Prospects ranked by their chance of joining, onboarding steps that go with a first renewal, and members at risk of lapsing. Built with dbt on DuckDB, renewal model fitted in SQL.">
+<meta property="og:image" content="https://tunderockson.github.io/membership-lifecycle/dashboard.png">
+<meta property="og:url" content="https://tunderockson.github.io/membership-lifecycle/">
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary_large_image">
 <script src="https://cdn.jsdelivr.net/npm/vega@5.30.0/build/vega.min.js"></script>
@@ -131,6 +131,16 @@ input[type="search"], select { font: inherit; font-size: 13px; border: 1px solid
 .matrix td, .matrix th { text-align: center; }
 .matrix td.cell { font-weight: 600; cursor: pointer; }
 .matrix td.cell:hover { outline: 2px solid var(--text); outline-offset: -2px; }
+/* prospects and onboarding */
+.mini-track { display: inline-block; width: 54px; height: 6px; border-radius: 3px; background: var(--select); vertical-align: middle; margin-left: 8px; overflow: hidden; }
+.mini-fill { display: block; height: 100%; background: var(--chrome); border-radius: 3px; }
+.step { text-align: center; white-space: nowrap; }
+.step-done { color: var(--typ-text); font-weight: 600; }
+.step-behind { color: var(--high-text); background: var(--high-bg); font-weight: 600; font-size: 11.5px; border-radius: 999px; padding: 1px 8px; }
+.step-open { color: var(--none); }
+.pill.On-track { color: var(--typ-text); background: var(--typ-bg); }
+.pill.One-step-behind { color: var(--elev-text); background: var(--elev-bg); }
+.pill.Falling-behind { color: var(--high-text); background: var(--high-bg); }
 /* simulator */
 .sim { display: grid; grid-template-columns: minmax(0, 1fr) 170px; gap: 18px; align-items: start; }
 .sim-inputs { display: grid; grid-template-columns: 1fr; gap: 7px; }
@@ -168,9 +178,11 @@ footer { margin-top: 20px; color: var(--muted); font-size: 12px; }
 <body>
 <header class="masthead">
   <div class="wrap">
-    <div class="brand">Membership retention</div>
+    <div class="brand">Membership lifecycle</div>
     <nav aria-label="Pages">
-      <a href="#overview" data-nav="overview">Overview</a>
+      <a href="#prospects" data-nav="prospects">Prospects</a>
+      <a href="#onboarding" data-nav="onboarding">Onboarding</a>
+      <a href="#overview" data-nav="overview">Renewals</a>
       <a href="#at-risk" data-nav="at-risk">At risk</a>
       <a href="#history" data-nav="history">Score history</a>
       <a href="#model" data-nav="model">Model check</a>
@@ -181,18 +193,102 @@ footer { margin-top: 20px; color: var(--muted); font-size: 12px; }
 <main class="wrap">
   <div class="page-head">
     <div>
-      <h1 id="page-title">Overview</h1>
+      <h1 id="page-title">Renewals</h1>
       <p class="lede" id="page-lede"></p>
     </div>
     <div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px">
       <div class="seg" role="group" aria-label="Segment">
-        <button data-seg="all" aria-pressed="true">All members</button>
+        <button data-seg="all" aria-pressed="true">All</button>
         <button data-seg="firm" aria-pressed="false">Firms</button>
         <button data-seg="academic" aria-pressed="false">Academic</button>
       </div>
       <span class="stamp" id="stamp"></span>
     </div>
   </div>
+
+  <!-- prospects -->
+  <section data-page="prospects">
+    <div class="grid">
+      <div class="card kpi s3"><div class="label">Prospects engaging</div><div class="value" id="k-p-count"></div><div class="note" id="k-p-count-note"></div></div>
+      <div class="card kpi s3"><div class="label">Expected to join</div><div class="value" id="k-p-expected"></div><div class="note" id="k-p-expected-note"></div></div>
+      <div class="card kpi s3"><div class="label">Join rate, top tenth of the list</div><div class="value" id="k-p-top"></div><div class="note" id="k-p-top-note"></div></div>
+      <div class="card kpi s3"><div class="label">Active in the last 30 days</div><div class="value" id="k-p-recent"></div><div class="note">prospects with someone opening, clicking or registering</div></div>
+    </div>
+    <div class="controls" style="margin-top:14px">
+      <label for="f-p-recent">Last active</label>
+      <select id="f-p-recent"><option value="">Any time in the last 12 months</option><option value="90">In the last 90 days</option><option value="30">In the last 30 days</option></select>
+      <input type="search" id="f-p-search" placeholder="Search organization" aria-label="Search prospects">
+    </div>
+    <div class="split">
+      <div class="card">
+        <div class="tbl-wrap"><table id="t-prospects"></table></div>
+        <div class="pager"><span id="p-pager-text"></span><span><button class="btn" id="p-prev">Previous</button> <button class="btn" id="p-next">Next</button></span></div>
+      </div>
+      <aside class="card panel" id="p-panel" aria-live="polite"></aside>
+    </div>
+    <div class="grid" style="margin-top:14px">
+      <div class="card s6">
+        <h2>Joins reached</h2>
+        <p class="sub">Working down an October 1 list from the top, the share of the year's joins already reached. Each year is scored only from earlier years. The dashed line is a list in random order.</p>
+        <div class="controls" style="margin-bottom:6px"><label for="f-p-year">October 1 list</label><select id="f-p-year"></select></div>
+        <div class="chart" id="c-p-capture"></div>
+      </div>
+      <div class="card s6">
+        <h2>Who joins</h2>
+        <p class="sub" id="p-signals-sub"></p>
+        <div class="chart" id="c-p-signals"></div>
+      </div>
+    </div>
+    <details class="guide card">
+      <summary>Words to know</summary>
+      <dl>
+        <dt>Prospect</dt><dd>An organization that has never been a member and had someone open or click a newsletter or register for an event in the last 12 months. Former members are not on this list.</dd>
+        <dt>Join chance</dt><dd>How often prospects that looked like this one joined within a year, over the last three years whose outcome is known. Groups with few prospects are pulled toward the overall rate, so one lucky year can't put a group on top.</dd>
+        <dt>Lookalike group</dt><dd>Prospects match on four things: firm or academic, how many people are engaging, whether anyone registered for an event, and whether anyone was active in the last 90 days.</dd>
+        <dt>Joins reached</dt><dd>A check on past lists: how many of the organizations that went on to join sat near the top.</dd>
+      </dl>
+    </details>
+  </section>
+
+  <!-- onboarding -->
+  <section data-page="onboarding">
+    <div class="grid">
+      <div class="card kpi s3"><div class="label">New members, first two years</div><div class="value" id="k-o-count"></div><div class="note" id="k-o-count-note"></div></div>
+      <div class="card kpi s3"><div class="label">On track</div><div class="value" id="k-o-track"></div><div class="note" id="k-o-track-note"></div></div>
+      <div class="card kpi s3"><div class="label">Falling behind</div><div class="value" id="k-o-behind"></div><div class="note">behind on two or more of the steps most renewers took</div></div>
+      <div class="card kpi s3"><div class="label">Renewed the first time</div><div class="value" id="k-o-rate"></div><div class="note" id="k-o-rate-note"></div></div>
+
+      <div class="card s7">
+        <h2>Early steps and the first renewal</h2>
+        <p class="sub">First-renewal rate for new members who took each step in their first 180 days, against those who didn't. These are differences between groups, not proof that a step causes a renewal.</p>
+        <div class="legend"><span><i style="background:var(--chrome);border-radius:50%"></i>Took the step</span><span><i style="background:var(--none);border-radius:50%"></i>Didn't</span></div>
+        <div class="chart" id="c-o-steps"></div>
+      </div>
+      <div class="card s5">
+        <h2>More steps, more renewals</h2>
+        <p class="sub">First-renewal rate by how many of the five steps a new member took in its first 180 days.</p>
+        <div class="chart" id="c-o-count"></div>
+      </div>
+    </div>
+    <div class="controls" style="margin-top:14px">
+      <label for="f-o-status">Status</label>
+      <select id="f-o-status"><option value="">All</option><option>Falling behind</option><option>One step behind</option><option>On track</option></select>
+      <input type="search" id="f-o-search" placeholder="Search organization" aria-label="Search new members">
+    </div>
+    <div class="card">
+      <div class="tbl-wrap"><table id="t-onboarding"></table></div>
+      <div class="pager"><span id="o-pager-text"></span><span><button class="btn" id="o-prev">Previous</button> <button class="btn" id="o-next">Next</button></span></div>
+    </div>
+    <details class="guide card">
+      <summary>Words to know</summary>
+      <dl>
+        <dt>Early steps</dt><dd>Signing in to the member portal, registering for an event, clicking a newsletter link, a second person at the organization getting involved, and taking a council or committee seat.</dd>
+        <dt>Behind</dt><dd>A step most renewers took that a new member hasn't, after the day by which three quarters of those renewers had taken it. Steps most renewers skip are good signs but never count as behind.</dd>
+        <dt>Second year</dt><dd>For members past their first renewal, the steps shown are the ones taken in their first year.</dd>
+        <dt>Renewal chance</dt><dd>The same score as on the Renewals pages. Select a member to open it on At risk.</dd>
+      </dl>
+    </details>
+  </section>
 
   <!-- overview -->
   <section data-page="overview">
@@ -328,7 +424,7 @@ footer { margin-top: 20px; color: var(--muted); font-size: 12px; }
 
   <footer>
     Company A and every organization in it are placeholders; the data is synthetic. Built by Tunde Rockson with dbt on DuckDB. Every number comes from the marts in
-    <a href="https://github.com/TundeRockson/membership-retention">membership-retention</a>.
+    <a href="https://github.com/TundeRockson/membership-lifecycle">membership-lifecycle</a>.
   </footer>
 </main>
 <div class="tip" id="tip"></div>
@@ -356,18 +452,24 @@ const embed = (el, spec) => vegaEmbed(el, { $schema: "https://vega.github.io/sch
   { actions: false, renderer: "svg", config: vlConfig() });
 
 const PAGES = {
-  overview: ["Overview", "How many members are expected to lapse at the next renewal, where that risk sits, and which page to open next."],
+  prospects: ["Prospects", "Organizations that have never been members but are engaging now, ranked by how often similar organizations joined within a year."],
+  onboarding: ["Onboarding", "How members in their first two years are settling in, and which early steps go with a first renewal."],
+  overview: ["Renewals", "How many members are expected to lapse at the next renewal, where that risk sits, and which page to open next."],
   "at-risk": ["At risk", "Today's renewal chance next to the official October 1 score. Select a member to see what the model saw."],
   history: ["Score history", "How risk across the membership has moved since October 1, and how each band fared at past renewals."],
   model: ["Model check", "Can the renewal score be trusted? The model is tested on a renewal year it never saw."]
 };
 
-let D, members, seg = "all", page = "overview", selected = null, listPage = 0;
+let D, members, prospects, seg = "all", page = "overview", selected = null, listPage = 0;
+let pSelected = null, pPage = 0, oPage = 0;
 const PER_PAGE = 20;
 
 fetch("data.json").then(r => r.json()).then(d => {
   D = d;
   members = d.members.map(row => Object.fromEntries(d.member_columns.map((c, i) => [c, row[i]])));
+  prospects = d.prospects.map(row => Object.fromEntries(d.prospect_columns.map((c, i) => [c, row[i]])));
+  const pYears = [...new Set(d.prospect_backtest.map(b => b.score_year))].sort();
+  document.getElementById("f-p-year").innerHTML = pYears.map(y => `<option${y === pYears.at(-1) ? " selected" : ""}>${y}</option>`).join("");
   document.getElementById("stamp").textContent =
     `Scores as of ${longDate(d.as_of)} · official score ${longDate(d.official_date)}`;
   const years = [...new Set(d.backtest.map(b => b.holdout_year))].sort();
@@ -382,13 +484,20 @@ function wire() {
   document.querySelectorAll("[data-seg]").forEach(b => b.addEventListener("click", () => {
     seg = b.dataset.seg;
     document.querySelectorAll("[data-seg]").forEach(x => x.setAttribute("aria-pressed", x === b));
-    listPage = 0; render();
+    listPage = 0; pPage = 0; oPage = 0; render();
   }));
   ["f-band", "f-move", "f-search"].forEach(id => document.getElementById(id).addEventListener("input", () => { listPage = 0; renderList(); }));
   document.getElementById("prev").addEventListener("click", () => { listPage = Math.max(0, listPage - 1); renderList(); });
   document.getElementById("next").addEventListener("click", () => { listPage++; renderList(); });
   document.getElementById("export").addEventListener("click", exportCsv);
   document.getElementById("f-holdout").addEventListener("input", renderModel);
+  ["f-p-recent", "f-p-search"].forEach(id => document.getElementById(id).addEventListener("input", () => { pPage = 0; renderProspectList(); }));
+  document.getElementById("p-prev").addEventListener("click", () => { pPage = Math.max(0, pPage - 1); renderProspectList(); });
+  document.getElementById("p-next").addEventListener("click", () => { pPage++; renderProspectList(); });
+  document.getElementById("f-p-year").addEventListener("input", renderProspectCapture);
+  ["f-o-status", "f-o-search"].forEach(id => document.getElementById(id).addEventListener("input", () => { oPage = 0; renderOnboardingList(); }));
+  document.getElementById("o-prev").addEventListener("click", () => { oPage = Math.max(0, oPage - 1); renderOnboardingList(); });
+  document.getElementById("o-next").addEventListener("click", () => { oPage++; renderOnboardingList(); });
   document.getElementById("sim-reset").addEventListener("click", () => buildSim());
   window.addEventListener("hashchange", route);
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", render);
@@ -405,6 +514,8 @@ function route() {
 }
 
 function render() {
+  if (page === "prospects") renderProspects();
+  if (page === "onboarding") renderOnboarding();
   if (page === "overview") renderOverview();
   if (page === "at-risk") renderList();
   if (page === "history") renderHistory();
@@ -418,6 +529,212 @@ function openMember(id) {
   document.getElementById("f-band").value = ""; document.getElementById("f-move").value = "";
   document.getElementById("f-search").value = m ? m.account_name : "";
   if (location.hash !== "#at-risk") location.hash = "at-risk"; else renderList();
+}
+
+/* prospects */
+const shortDate = d => d ? new Date(d + "T00:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "";
+const lastActive = days => days === 0 ? "today" : days === 1 ? "yesterday" : days < 60 ? `${days} days ago` : `${Math.round(days / 30)} months ago`;
+
+function renderProspects() {
+  const ps = prospects.filter(inSeg);
+  document.getElementById("k-p-count").textContent = n0.format(ps.length);
+  document.getElementById("k-p-count-note").textContent = "never members, engaging in the last 12 months";
+  const expected = ps.reduce((s, p) => s + p.join_chance, 0);
+  document.getElementById("k-p-expected").textContent = n0.format(Math.round(expected));
+  document.getElementById("k-p-expected-note").textContent =
+    `in the next year if past join rates hold; ${n0.format(D.newest_class.joined)} new members joined on ${longDate(D.newest_class.join_date)}`;
+  const year = Math.max(...D.prospect_backtest.map(b => b.score_year));
+  const top = D.prospect_backtest.find(b => b.score_year === year && b.join_decile === 1);
+  document.getElementById("k-p-top").textContent = pct(top.actual_join_rate);
+  document.getElementById("k-p-top-note").textContent = `joined within a year from the October ${year} list, against ${pct(top.base_join_rate)} of all prospects`;
+  document.getElementById("k-p-recent").textContent = n0.format(ps.filter(p => p.days_since_last_activity <= 30).length);
+  renderProspectList();
+  renderProspectCapture();
+  renderProspectSignals();
+}
+
+function prospectsFiltered() {
+  const recent = +document.getElementById("f-p-recent").value;
+  const q = document.getElementById("f-p-search").value.trim().toLowerCase();
+  return prospects.filter(p => inSeg(p) && (!recent || p.days_since_last_activity <= recent) && (!q || p.account_name.toLowerCase().includes(q)));
+}
+
+function renderProspectList() {
+  const list = prospectsFiltered();
+  const pages = Math.max(1, Math.ceil(list.length / PER_PAGE));
+  pPage = Math.min(pPage, pages - 1);
+  const shown = list.slice(pPage * PER_PAGE, (pPage + 1) * PER_PAGE);
+  if (!pSelected || !list.some(p => p.account_id === pSelected)) pSelected = list[0] ? list[0].account_id : null;
+  const max = Math.max(...prospects.map(p => p.join_chance));
+  let html = `<thead><tr><th class="r">#</th><th>Organization</th><th>Segment</th><th>Region</th><th>Join chance</th><th class="r">People</th><th>Last active</th><th>Why now</th></tr></thead><tbody>`;
+  html += shown.map(p => `<tr class="click${p.account_id === pSelected ? " sel" : ""}" data-id="${p.account_id}" tabindex="0">
+    <td class="r muted">${p.pipeline_rank}</td><td>${esc(p.account_name)}</td><td>${segName[p.segment]}</td><td>${esc(p.region)}</td>
+    <td style="white-space:nowrap"><b>${pct(p.join_chance)}</b><span class="mini-track"><span class="mini-fill" style="width:${p.join_chance / max * 100}%"></span></span></td>
+    <td class="r">${p.engaged_people}</td><td>${lastActive(p.days_since_last_activity)}</td><td>${esc(p.reasons[0] || "")}</td></tr>`).join("");
+  if (!shown.length) html += `<tr><td colspan="8" class="muted">No prospects match these filters.</td></tr>`;
+  document.getElementById("t-prospects").innerHTML = html + "</tbody>";
+  document.querySelectorAll("#t-prospects tr.click").forEach(tr => {
+    const pick = () => { pSelected = tr.dataset.id; renderProspectList(); };
+    tr.addEventListener("click", pick);
+    tr.addEventListener("keydown", e => { if (e.key === "Enter") pick(); });
+  });
+  document.getElementById("p-pager-text").textContent =
+    `${n0.format(list.length)} prospects · best chance first · page ${pPage + 1} of ${pages}`;
+  document.getElementById("p-prev").disabled = pPage === 0;
+  document.getElementById("p-next").disabled = pPage >= pages - 1;
+  renderProspectPanel(prospects.find(p => p.account_id === pSelected));
+}
+
+function renderProspectPanel(p) {
+  const el = document.getElementById("p-panel");
+  if (!p) { el.innerHTML = `<p class="muted">Select a prospect.</p>`; return; }
+  const since = p.official_join_chance == null ? "not on the October 1 list" : `${pct(p.official_join_chance)} on October 1`;
+  el.innerHTML = `
+    <h2>${esc(p.account_name)}</h2>
+    <p class="sub">${segName[p.segment]} · ${esc(p.region)} · number ${p.pipeline_rank} on today's list</p>
+    <div class="big">${pct(p.join_chance)}</div>
+    <div class="muted" style="font-size:12px">chance of joining within a year; ${since}</div>
+    <p style="margin:12px 0 0;font-size:13px">${n0.format(p.similar_joins)} of ${n0.format(p.similar_prospects)} similar prospects joined within a year.</p>
+    <p class="muted" style="margin:4px 0 0;font-size:12px">${esc(p.lookalike_group.split(" | ").slice(1).join(", "))}</p>
+    <hr class="divider">
+    <h2 style="font-size:13px">Why now</h2>
+    ${p.reasons.length ? `<ol class="reasons">${p.reasons.map(r => `<li>${esc(r)}</li>`).join("")}</ol>` : `<p class="muted" style="margin:0">One person engaging, and not recently. Worth watching rather than calling.</p>`}
+    <hr class="divider">
+    <h2 style="font-size:13px;margin-bottom:8px">Last 12 months</h2>
+    <dl class="facts">
+      <dt>People engaging</dt><dd>${p.engaged_people}</dd>
+      <dt>Who</dt><dd>${esc(p.engaged_titles || "")}</dd>
+      <dt>Event registrations</dt><dd>${p.event_registrations}</dd>
+      <dt>Newsletter clicks</dt><dd>${p.email_clicks}</dd>
+      <dt>Last active</dt><dd>${shortDate(p.last_activity_date)}</dd>
+      ${p.latest_event_name ? `<dt>Latest event</dt><dd>${esc(p.latest_event_name)}</dd>` : ""}
+    </dl>`;
+}
+
+function renderProspectCapture() {
+  const year = +document.getElementById("f-p-year").value;
+  const bt = D.prospect_backtest.filter(b => b.score_year === year).sort((a, b) => a.join_decile - b.join_decile);
+  if (!bt.length) return;
+  const cap = [{ share: 0, reached: 0 }].concat(bt.map((b, i) => ({ share: (i + 1) / 10, reached: b.share_of_joins_reached, rate: b.actual_join_rate })));
+  embed("#c-p-capture", {
+    width: "container", height: 230,
+    encoding: { x: { field: "share", type: "quantitative", axis: { title: `Share of the ${n0.format(bt[0].prospects_in_year)} prospects contacted, best first`, format: ".0%", tickCount: 5, grid: false } },
+                y: { field: "reached", type: "quantitative", scale: { domain: [0, 1] }, axis: { title: `Share of the ${bt[0].joins_in_year} joins reached`, format: ".0%", tickCount: 5 } } },
+    layer: [
+      { data: { values: [{ share: 0, reached: 0 }, { share: 1, reached: 1 }] }, mark: { type: "line", strokeDash: [4, 4], color: css("--none"), strokeWidth: 1.5 } },
+      { data: { values: cap }, mark: { type: "line", color: css("--chrome"), strokeWidth: 2, point: { filled: true, size: 30, color: css("--chrome") } },
+        encoding: { tooltip: [{ field: "share", title: "Contacted", format: ".0%" }, { field: "reached", title: "Joins reached", format: ".0%" }, { field: "rate", title: "Join rate in this tenth", format: ".0%" }] } }
+    ]
+  });
+}
+
+function renderProspectSignals() {
+  const w = D.prospect_window;
+  document.getElementById("p-signals-sub").textContent =
+    `Share of prospects that joined within a year, on the October 1 lists from ${w.trained_from.slice(0, 4)} to ${w.trained_through.slice(0, 4)}: the years today's join chances learn from.`;
+  const agg = {};
+  D.prospect_signals.filter(s => seg === "all" || s.segment === seg).forEach(s => {
+    const k = s.signal + s.value;
+    agg[k] = agg[k] || { signal: s.signal, value: s.value, prospects: 0, joins: 0 };
+    agg[k].prospects += s.prospects; agg[k].joins += s.joins;
+  });
+  const names = {
+    "1 person": "1 person engaged", "2 people": "2 people engaged", "3 or more people": "3 or more people engaged",
+    "No events": "No event registrations", "Registered for an event": "Registered for an event",
+    "Quiet for 90 days": "Quiet for the last 90 days", "In the last 90 days": "Active in the last 90 days"
+  };
+  const order = Object.values(names);
+  const vals = Object.values(agg).map(a => ({ ...a, rate: a.joins / a.prospects, label: names[a.value] }));
+  embed("#c-p-signals", {
+    width: "container", height: 240, data: { values: vals },
+    mark: { type: "bar", cornerRadiusEnd: 3, height: { band: 0.62 } },
+    encoding: {
+      y: { field: "label", type: "nominal", sort: order, axis: { title: null, labelLimit: 200 } },
+      x: { field: "rate", type: "quantitative", axis: { title: "Joined within a year", format: ".0%", tickCount: 5, grid: true } },
+      color: { field: "signal", type: "nominal", legend: null, scale: { domain: ["People engaged", "Events", "Last active"], range: [css("--chrome"), css("--muted"), css("--chrome")] } },
+      tooltip: [{ field: "label", title: "Group" }, { field: "prospects", title: "Prospects", format: "," }, { field: "joins", title: "Joined" }, { field: "rate", title: "Join rate", format: ".1%" }]
+    }
+  });
+}
+
+/* onboarding */
+const STEPS = [["login", "Sign-in"], ["event", "Event"], ["email_click", "Newsletter"], ["second_person", "2nd person"], ["volunteer_seat", "Seat"]];
+
+function renderOnboarding() {
+  const os = D.onboarding.filter(inSeg);
+  document.getElementById("k-o-count").textContent = n0.format(os.length);
+  document.getElementById("k-o-count-note").textContent =
+    `${n0.format(os.filter(o => o.membership_year === 1).length)} in their first year, ${n0.format(os.filter(o => o.membership_year === 2).length)} in their second`;
+  const track = os.filter(o => o.onboarding_status === "On track").length;
+  document.getElementById("k-o-track").textContent = n0.format(track);
+  document.getElementById("k-o-track-note").textContent = `${pct(track / os.length)} of new members; ${n0.format(os.filter(o => o.onboarding_status === "One step behind").length)} one step behind`;
+  document.getElementById("k-o-behind").textContent = n0.format(os.filter(o => o.onboarding_status === "Falling behind").length);
+  const years = D.onboarding_by_year.filter(y => y.segment === seg).sort((a, b) => a.join_fiscal_year - b.join_fiscal_year).slice(-3);
+  const n = years.reduce((s, y) => s + y.new_members, 0), r = years.reduce((s, y) => s + y.renewed, 0);
+  document.getElementById("k-o-rate").textContent = pct(r / n);
+  document.getElementById("k-o-rate-note").textContent = `of ${n0.format(n)} members who joined in ${years[0].join_fiscal_year} to ${years.at(-1).join_fiscal_year}`;
+
+  const steps = D.onboarding_steps.filter(s => s.segment === seg);
+  const dots = steps.flatMap(s => [
+    { label: s.step_label, group: "Took the step", rate: s.renewal_rate_took_step, n: s.took_step, share: s.share_took_step, day: s.typical_day, gap: s.renewal_rate_gap },
+    { label: s.step_label, group: "Didn't", rate: s.renewal_rate_skipped_step, n: s.new_members - s.took_step, share: s.share_took_step, day: s.typical_day, gap: s.renewal_rate_gap }
+  ]);
+  const sortBy = { field: "gap", op: "max", order: "descending" };
+  embed("#c-o-steps", {
+    width: "container", height: 230, data: { values: dots },
+    encoding: { y: { field: "label", type: "nominal", sort: sortBy, axis: { title: null, labelLimit: 220 } } },
+    layer: [
+      { mark: { type: "rule", color: css("--line"), strokeWidth: 3 },
+        encoding: { x: { aggregate: "min", field: "rate", type: "quantitative", scale: { domain: [0.4, 1] } }, x2: { aggregate: "max", field: "rate" } } },
+      { mark: { type: "point", filled: true, size: 90 },
+        encoding: {
+          x: { field: "rate", type: "quantitative", scale: { domain: [0.4, 1] }, axis: { title: "Renewed the first time", format: ".0%", tickCount: 6, grid: true } },
+          color: { field: "group", type: "nominal", legend: null, scale: { domain: ["Took the step", "Didn't"], range: [css("--chrome"), css("--none")] } },
+          tooltip: [{ field: "label", title: "Step" }, { field: "group", title: "Group" }, { field: "n", title: "New members", format: "," },
+                    { field: "rate", title: "Renewed", format: ".0%" }, { field: "share", title: "Share who took it", format: ".0%" },
+                    { field: "day", title: "Typical day taken" }]
+        } }
+    ]
+  });
+
+  const counts = D.onboarding_steps_taken.filter(s => s.segment === seg).map(s => ({ ...s, steps: String(s.steps_taken) }));
+  embed("#c-o-count", {
+    width: "container", height: 230, data: { values: counts },
+    mark: { type: "bar", color: css("--chrome"), cornerRadiusEnd: 4, width: { band: 0.6 } },
+    encoding: {
+      x: { field: "steps", type: "ordinal", sort: null, axis: { title: "Steps taken in the first 180 days", labelAngle: 0 } },
+      y: { field: "renewal_rate", type: "quantitative", scale: { domain: [0, 1] }, axis: { title: "Renewed the first time", format: ".0%", tickCount: 5 } },
+      tooltip: [{ field: "steps", title: "Steps" }, { field: "new_members", title: "New members" }, { field: "renewed", title: "Renewed" }, { field: "renewal_rate", title: "Rate", format: ".0%" }]
+    }
+  });
+  renderOnboardingList();
+}
+
+function renderOnboardingList() {
+  const status = document.getElementById("f-o-status").value;
+  const q = document.getElementById("f-o-search").value.trim().toLowerCase();
+  const list = D.onboarding.filter(o => inSeg(o) && (!status || o.onboarding_status === status) && (!q || o.account_name.toLowerCase().includes(q)));
+  const pages = Math.max(1, Math.ceil(list.length / PER_PAGE));
+  oPage = Math.min(oPage, pages - 1);
+  const shown = list.slice(oPage * PER_PAGE, (oPage + 1) * PER_PAGE);
+  const mark = s => s === "done" ? `<span class="step-done" title="Done">✓</span>` : s === "behind" ? `<span class="step-behind">behind</span>` : `<span class="step-open" title="Not yet">·</span>`;
+  let html = `<thead><tr><th>Organization</th><th>Segment</th><th>Joined</th>${STEPS.map(([, l]) => `<th class="step">${l}</th>`).join("")}<th class="r">Renewal chance</th><th>Status</th></tr></thead><tbody>`;
+  html += shown.map(o => `<tr class="click" data-id="${o.account_id}" tabindex="0">
+    <td>${esc(o.account_name)}</td><td>${segName[o.segment]}</td>
+    <td style="white-space:nowrap">${shortDate(o.join_date)} <span class="muted">· year ${o.membership_year}</span></td>
+    ${STEPS.map(([k]) => `<td class="step">${mark(o[k + "_status"])}</td>`).join("")}
+    <td class="r">${pct(o.renewal_chance)}</td>
+    <td><span class="pill ${o.onboarding_status.replace(/ /g, "-")}">${o.onboarding_status}</span></td></tr>`).join("");
+  if (!shown.length) html += `<tr><td colspan="10" class="muted">No new members match these filters.</td></tr>`;
+  document.getElementById("t-onboarding").innerHTML = html + "</tbody>";
+  document.querySelectorAll("#t-onboarding tr.click").forEach(tr => {
+    tr.addEventListener("click", () => openMember(tr.dataset.id));
+    tr.addEventListener("keydown", e => { if (e.key === "Enter") openMember(tr.dataset.id); });
+  });
+  document.getElementById("o-pager-text").textContent =
+    `${n0.format(list.length)} new members · most steps behind first · select one to open it on At risk · page ${oPage + 1} of ${pages}`;
+  document.getElementById("o-prev").disabled = oPage === 0;
+  document.getElementById("o-next").disabled = oPage >= pages - 1;
 }
 
 /* overview */

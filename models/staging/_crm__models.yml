@@ -2,7 +2,7 @@ version: 2
 
 models:
   - name: stg_crm__accounts
-    description: Member and former member organizations.
+    description: Member, former member and prospect organizations. Prospects have no join date.
     columns:
       - name: account_id
         tests: [unique, not_null]
@@ -16,7 +16,7 @@ models:
               arguments: {values: ['standard', 'small_firm', 'nonprofit']}
 
   - name: stg_crm__contacts
-    description: People at member organizations, with deleted records removed.
+    description: People at member and prospect organizations, with deleted records removed.
     columns:
       - name: contact_id
         tests: [unique, not_null]

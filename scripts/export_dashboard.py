@@ -12,7 +12,7 @@ from pathlib import Path
 import duckdb
 
 ROOT = Path(__file__).resolve().parents[1]
-con = duckdb.connect(str(ROOT / "membership_retention.duckdb"), read_only=True)
+con = duckdb.connect(str(ROOT / "membership_lifecycle.duckdb"), read_only=True)
 
 
 def rows(sql, *params):
@@ -78,6 +78,38 @@ averages = rows(f"""
     group by 1
 """)
 
+# prospects, columns once like the members
+prospects = rows("select * from main.prospect_pipeline_today order by pipeline_rank")
+prospect_columns = list(prospects[0])
+
+# join rates by each lookalike signal, from the settled October 1 lists the current scores learned from
+window = rows("""
+    select trained_from, trained_through from main.prospect_scores
+    where score_date = (select max(score_date) from main.prospect_scores) limit 1
+""")[0]
+signals = rows("""
+    with settled as (
+        select * from main.prospect_snapshots
+        where is_official and is_settled and score_date between ? and ?
+    )
+    select 'People engaged' as signal, people_engaged_band as value, member_type as segment,
+           count(*) as prospects, sum(joined_within_year) as joins
+    from settled group by all
+    union all
+    select 'Events', case when has_event_registration then 'Registered for an event' else 'No events' end,
+           member_type, count(*), sum(joined_within_year)
+    from settled group by all
+    union all
+    select 'Last active', case when is_active_last_90_days then 'In the last 90 days' else 'Quiet for 90 days' end,
+           member_type, count(*), sum(joined_within_year)
+    from settled group by all
+""", window["trained_from"], window["trained_through"])
+
+newest_class = rows("""
+    select join_date, count(*) as joined from main.onboarding_milestones
+    where join_date = (select max(join_date) from main.onboarding_milestones) group by 1
+""")[0]
+
 data = {
     "as_of": rows("select max(score_date) as d from main.renewal_scores")[0]["d"],
     "official_date": official_dates[-1],
@@ -93,6 +125,21 @@ data = {
         order by join_fiscal_year, score_date
     """),
     "backtest": rows("select * from main.renewal_model_backtest order by holdout_year, segment, risk_decile"),
+    "prospect_columns": prospect_columns,
+    "prospects": [[p[c] for c in prospect_columns] for p in prospects],
+    "prospect_backtest": rows("select * from main.prospect_backtest order by score_year, join_decile"),
+    "prospect_signals": signals,
+    "prospect_window": window,
+    "newest_class": newest_class,
+    "onboarding": rows("select * from main.onboarding_today order by steps_behind desc, join_date, account_name"),
+    "onboarding_steps": rows("select * from main.onboarding_step_impact order by segment, step"),
+    "onboarding_steps_taken": rows("select * from main.onboarding_steps_taken order by segment, steps_taken"),
+    "onboarding_by_year": rows("""
+        select join_fiscal_year, coalesce(segment, 'all') as segment, count(*) as new_members, sum(renewed_first_time) as renewed,
+               avg(renewed_first_time) as renewal_rate
+        from main.onboarding_milestones where is_settled group by grouping sets ((join_fiscal_year, segment), (join_fiscal_year))
+        order by 1, 2
+    """),
     "model": {
         "trained_through_year": latest_year,
         "cutoffs": cutoffs,
@@ -113,4 +160,5 @@ data = {
 out = ROOT / "docs" / "data.json"
 out.parent.mkdir(exist_ok=True)
 out.write_text(json.dumps(tidy(data), separators=(",", ":"), sort_keys=True))
-print(f"wrote {out.relative_to(ROOT)} ({out.stat().st_size // 1024} KB), {len(members)} members")
+print(f"wrote {out.relative_to(ROOT)} ({out.stat().st_size // 1024} KB), "
+      f"{len(members)} members, {len(prospects)} prospects")

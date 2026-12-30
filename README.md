@@ -1,23 +1,26 @@
-# Membership retention model in dbt
+# Membership lifecycle in dbt
 
-A membership renewal risk model built, versioned and backtested entirely in dbt and SQL.
-The logistic regression is fitted inside the warehouse by gradient descent in a recursive CTE,
-and it matches scikit-learn to within 0.0000002 on every coefficient.
+A dbt project that follows a membership organization's members from first contact to renewal: which
+prospects are likely to join, how new members are settling in, and which members are likely to lapse.
+At its center is a renewal risk model built, versioned and backtested entirely in SQL. The logistic
+regression is fitted inside the warehouse by gradient descent in a recursive CTE, and it matches
+scikit-learn to within 0.0000003 on every coefficient.
 
-[Open the dashboard](https://tunderockson.github.io/membership-retention/) to see expected lapses for the
-coming renewal, which members are at risk and why, how risk has moved since the official October 1 score,
-and how the model did on a year it never saw.
+[Open the dashboard](https://tunderockson.github.io/membership-lifecycle/) to see prospects ranked by their
+chance of joining, the early steps that go with a first renewal, expected lapses at the coming renewal,
+which members are at risk and why, and how both rankings did on years they never saw.
 
-[![Membership retention dashboard](docs/dashboard.png)](https://tunderockson.github.io/membership-retention/)
+[![Membership lifecycle dashboard](docs/dashboard.png)](https://tunderockson.github.io/membership-lifecycle/)
 
-The data is synthetic. Company A is a made-up professional association: 2,200 organizations (about 750 of
-them members at any time), 8,600 contacts, 378,000 activity rows and membership history back to 2010, all
-written by a seeded script so every number below can be rebuilt. There are 56 dbt tests, including one that
-fails the build if the fit hasn't converged and one that proves no feature uses data from after its score
-date. GitHub Actions rebuilds the whole thing on every push and fails if the dashboard data is out of date.
+The data is synthetic. Company A is a made-up professional association: 3,700 organizations (about 750 of
+them members at any time, and 1,500 prospects that engage without ever joining), 11,000 contacts, 404,000
+activity rows and membership history back to 2010, all written by a seeded script so every number below can
+be rebuilt. There are 78 dbt tests, including one that fails the build if the fit hasn't converged and two
+that prove no score uses data from after its score date. GitHub Actions rebuilds the whole thing on every
+push and fails if the dashboard data is out of date.
 
 If you only open three files, make it `models/marts/renewal_model/renewal_model_fit.sql` (the fit),
-`tests/assert_features_only_use_the_past.sql` (the leakage check) and `docs/index.html` (the dashboard).
+`models/marts/prospects/prospect_scores.sql` (the prospect ranking) and `docs/index.html` (the dashboard).
 
 Built with dbt Core on DuckDB. The SQL leans on recursive CTEs, window functions, UNPIVOT and GROUPING SETS,
 and the dbt side uses incremental models with `full_refresh: false`, Jinja macros, seeds, a custom generic
@@ -41,6 +44,13 @@ flowchart LR
   raw[(CRM and portal exports)] --> stg[staging]
   stg --> cycles[membership_cycles]
   stg --> log[int_activity_log]
+  cycles --> pros[prospect_snapshots]
+  log --> pros
+  pros --> pscore[prospect_scores]
+  pscore --> pback[prospect_backtest]
+  cycles --> onb[onboarding_milestones]
+  log --> onb
+  onb --> impact[onboarding_step_impact]
   cycles --> feat[renewal_features]
   log --> feat
   feat --> train[renewal_training]
@@ -79,8 +89,43 @@ predicted and actual lapse rates by risk decile, how many lapses each decile cat
 Members are scored each October 1 (the official score) and again on the as-of date, so the team can see
 who has slipped since October.
 
+### Prospects
+
+**prospect_snapshots** takes every organization that has never been a member and had someone engage in the
+12 months before each score date. It records how many people were engaging, whether anyone registered for
+an event, newsletter clicks and how recently anyone was active, and, once a year has passed, whether the
+organization joined.
+
+**prospect_scores** puts each prospect in a lookalike group (firm or academic, people engaging, events,
+active in the last 90 days) and gives it the share of that group that joined within a year. The rates only
+learn from the last three October 1 lists whose year was already over on the score date, so a score never
+sees its own outcome. Groups with few prospects are pulled toward the overall rate with a simple Bayesian
+average, so a handful of lucky joins can't put a small group at the top. I chose this over a second
+regression on purpose: the list is easy to explain to the people making the calls ("14 of 22 prospects like
+this one joined"), and the backtest shows it ranks well enough.
+
+**prospect_backtest** reports, for every settled October 1 list, the join rate in each tenth of the list and
+the share of the year's joins reached working down from the top.
+
+### Onboarding
+
+**onboarding_milestones** follows each new member through its first year: the first portal sign-in, event
+registration and newsletter click, the day a second person at the organization got involved, any council or
+committee seat, and whether it renewed the first time. Anything a prospect did before joining is left out.
+
+**onboarding_step_impact** compares first-renewal rates for new members who did and didn't take each step
+inside the first 180 days. A step most renewers took gets a due day (when three quarters of them had taken
+it), and new members past that day without it count as behind. These are differences between groups, not
+proof that a step causes a renewal, and the dashboard says so.
+
+### Reporting
+
 The reporting marts feed the dashboard:
 
+* **prospect_pipeline_today**: today's prospects ranked by join chance, with who is engaging, their latest
+  event and the reasons now is a good time to call
+* **onboarding_today**: members in their first two years, each step done, not yet due or behind, with their
+  renewal chance
 * **member_risk_today**: every current member with today's renewal chance, its October 1 score, its top three
   reasons and what the model saw
 * **renewal_score_reasons**: each input's push on a member's risk, its weight times how far the member sits from
@@ -95,30 +140,36 @@ Vega-Lite. CI rebuilds everything and fails if the committed data differs from a
 
 ## Results on the synthetic data
 
-Backtest on the 2025 renewal, which the backtest model never saw:
+**Renewals.** Backtest on the 2025 renewal, which the backtest model never saw:
 
 | Risk decile | Members | Predicted lapse rate | Actual lapse rate | Lapses caught so far |
 |---|---|---|---|---|
-| 1 | 74 | 38.5% | 37.8% | 24% |
-| 2 | 74 | 25.3% | 29.7% | 43% |
-| 3 | 74 | 20.1% | 21.6% | 57% |
-| 10 | 73 | 4.1% | 5.5% | 100% |
+| 1 | 74 | 37.0% | 37.8% | 24% |
+| 2 | 74 | 25.2% | 31.1% | 44% |
+| 3 | 74 | 20.0% | 24.3% | 59% |
+| 10 | 73 | 4.2% | 5.5% | 100% |
 
 The riskiest tenth of members lapsed at more than twice the overall rate of 16%, and the top three deciles held
-57% of all lapses. AUC is 0.70, which is roughly what renewal models see on real data: most of what drives a
+59% of all lapses. AUC is 0.71, which is roughly what renewal models see on real data: most of what drives a
 renewal never shows up in a CRM, and I built the synthetic data to behave the same way.
+
+**Prospects.** On the October 2025 list, scored only from earlier years, 32% of the top tenth joined within a
+year against 9% of all 619 prospects, and the top 30% of the list held 72% of the year's 53 joins.
+
+**Onboarding.** New members who took all five early steps in their first 180 days renewed the first time 94%
+of the time, against 53% for those who took none.
 
 Agreement with scikit-learn, from `scripts/validate_against_sklearn.py`:
 
 ```
-2024-backtest-academic     rows  1751  largest gap 7.84e-08
-2024-backtest-firm         rows  3046  largest gap 1.24e-07
-2024-final-academic        rows  2034  largest gap 5.09e-08
-2024-final-firm            rows  3522  largest gap 5.77e-08
-2025-backtest-academic     rows  2034  largest gap 5.09e-08
-2025-backtest-firm         rows  3522  largest gap 5.77e-08
-2025-final-academic        rows  2300  largest gap 6.65e-08
-2025-final-firm            rows  3994  largest gap 1.27e-07
+2024-backtest-academic     rows  1751  largest gap 2.71e-07
+2024-backtest-firm         rows  3046  largest gap 2.64e-08
+2024-final-academic        rows  2034  largest gap 1.46e-07
+2024-final-firm            rows  3522  largest gap 1.39e-07
+2025-backtest-academic     rows  2034  largest gap 1.46e-07
+2025-backtest-firm         rows  3522  largest gap 1.39e-07
+2025-final-academic        rows  2300  largest gap 1.47e-07
+2025-final-firm            rows  3994  largest gap 3.64e-08
 ```
 
 ## Run it
@@ -139,6 +190,9 @@ python scripts/export_dashboard.py              # refreshes docs/data.json for t
 The second build adds a version without touching the first. `analyses/current_watch_list.sql` lists the
 members to call first this year.
 
+The prospect and onboarding settings live in `dbt_project.yml`: how many settled years the join rates learn
+from, how hard small groups lean on the overall rate, and how many days count as onboarding.
+
 ## Project layout
 
 ```
@@ -149,11 +203,13 @@ models/
   intermediate/ the activity log and score dates
   marts/
     membership/     membership_cycles
+    prospects/      snapshots, lookalike join rates, backtest
+    onboarding/     first-year milestones and how each step relates to a first renewal
     renewal_model/  features, training, fit, coefficients, backtest, scores
     reporting/      the marts the dashboard reads
 macros/         fiscal year, as of date, the model's input list
 seeds/          plain language descriptions of each model input and how its reasons read
-tests/          convergence, no leakage, no overlapping memberships
+tests/          convergence, no leakage in either score, prospects were never members, no overlapping memberships
 ```
 
 ## About

@@ -36,3 +36,21 @@ models:
     tests:
       - unique_combination:
           arguments: {columns: ['join_fiscal_year', 'score_date']}
+
+  - name: prospect_pipeline_today
+    description: Today's prospects ranked by their chance of joining, with who is engaging and why now.
+    columns:
+      - name: account_id
+        tests: [unique, not_null]
+      - name: pipeline_rank
+        tests: [unique, not_null]
+
+  - name: onboarding_today
+    description: Current members in their first two years with each early step done, not yet due or behind.
+    columns:
+      - name: account_id
+        tests: [unique, not_null]
+      - name: onboarding_status
+        tests:
+          - accepted_values:
+              arguments: {values: ['On track', 'One step behind', 'Falling behind']}

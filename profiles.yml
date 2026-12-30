@@ -1,7 +1,7 @@
-membership_retention:
+membership_lifecycle:
   target: dev
   outputs:
     dev:
       type: duckdb
-      path: membership_retention.duckdb
+      path: membership_lifecycle.duckdb
       threads: 4

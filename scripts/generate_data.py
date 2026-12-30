@@ -2,7 +2,8 @@
 
 Every account carries a hidden engagement level that drifts year to year. It drives
 event attendance, portal logins, email clicks, volunteer roles and, through them,
-whether the account renews. Nothing here comes from a real organization.
+whether the account renews. Organizations also engage before they join, and a larger
+pool of prospects engages without ever joining. Nothing here comes from a real organization.
 
 Run: python scripts/generate_data.py  (writes parquet files to data/raw/)
 """
@@ -20,6 +21,9 @@ AS_OF = date(2026, 12, 28)  # data runs up to this day
 OUT = Path(__file__).resolve().parents[1] / "data" / "raw"
 
 rng = np.random.default_rng(SEED)
+# prospects draw from their own stream, so adding them leaves the member simulation unchanged
+rng_p = np.random.default_rng(SEED + 1)
+N_PROSPECTS = 1500
 
 REGIONS = ["Americas", "Europe", "Asia Pacific", "Middle East and Africa"]
 
@@ -245,20 +249,135 @@ def make_events():
     return [r for r in rows if r["start_date"] <= AS_OF]
 
 
+# prospects ----------------------------------------------------------------------
+
+def tsp(d, hour=None):
+    hour = rng_p.integers(7, 20) if hour is None else hour
+    return datetime(d.year, d.month, d.day, int(hour), int(rng_p.integers(0, 60)))
+
+
+def engage(people, months, events, z, ramp_from=None, rates=(-1.0, -2.3, -4.0, -3.4)):
+    """Email opens and clicks plus event registrations for a few people over some months.
+
+    z is the organization's interest. ramp_from, when set, makes interest build toward the
+    end of the window, the way it does in the months before an organization joins.
+    """
+    open_base, click_base, program_base, conference_base = rates
+    regs, emails = [], []
+    months = list(months)
+    if not months:
+        return regs, emails
+    for p in people:
+        pz = z + rng_p.normal(0, 0.5)
+        for i, m in enumerate(months):
+            ramp = 0.0 if ramp_from is None else ramp_from * i / max(len(months) - 1, 1)
+            if rng_p.random() < sigmoid(open_base + 0.5 * pz + ramp):
+                day = m + timedelta(days=int(rng_p.integers(1, 10)))
+                if day <= AS_OF:
+                    emails.append(dict(contact_id=p, campaign_id=f"NL{m:%Y%m}",
+                                       event_type="open", occurred_at=tsp(day)))
+                    if rng_p.random() < sigmoid(click_base + 0.6 * pz + ramp):
+                        emails.append(dict(contact_id=p, campaign_id=f"NL{m:%Y%m}",
+                                           event_type="click", occurred_at=tsp(day, 21)))
+        first, last = months[0], date(months[-1].year + (months[-1].month == 12), months[-1].month % 12 + 1, 1)
+        for e in events:
+            if not (first <= e["start_date"] < last):
+                continue
+            i = (e["start_date"].year - first.year) * 12 + e["start_date"].month - first.month
+            ramp = 0.0 if ramp_from is None else ramp_from * i / max(len(months) - 1, 1)
+            base = conference_base if e["event_type"] == "conference" else program_base
+            if rng_p.random() < sigmoid(base + 0.8 * pz + ramp):
+                regs.append(dict(contact_id=p, event_id=e["event_id"],
+                                 registered_at=tsp(e["start_date"] - timedelta(days=int(rng_p.integers(5, 90)))),
+                                 registration_status="cancelled" if rng_p.random() < 0.06 else "confirmed"))
+    return regs, emails
+
+
+def simulate_prospects(accounts, contacts, events):
+    """Activity before joining for members who joined once tracking began, plus prospects who never join."""
+    regs, emails = [], []
+    contacts = contacts.copy()
+    contacts_by_account = contacts.groupby("account_id")["contact_id"].apply(list).to_dict()
+
+    # members: interest builds over the months before their first July 1
+    for a in accounts.itertuples():
+        joined = date(a.join_year, 7, 1)
+        if joined <= ACTIVITY_START:
+            continue
+        lead = int(rng_p.integers(3, 31))
+        months_back = joined.year * 12 + joined.month - 1 - lead
+        start = max(date(months_back // 12, months_back % 12 + 1, 1), ACTIVITY_START)
+        people = contacts_by_account[a.account_id]
+        early = list(rng_p.choice(people, size=min(len(people), 1 + rng_p.binomial(3, 0.45)), replace=False))
+        contacts.loc[contacts.contact_id.isin(early), "created_at"] = tsp(start - timedelta(days=int(rng_p.integers(5, 60))))
+        r, e = engage(early, month_starts(start, joined - timedelta(days=1)), events,
+                      z=rng_p.normal(0.3, 0.8), ramp_from=1.0)
+        regs += r
+        emails += e
+
+    # prospects that never join: interest comes and goes
+    new_accounts, new_contacts = [], []
+    next_account, next_contact = len(accounts), len(contacts)
+    for _ in range(N_PROSPECTS):
+        next_account += 1
+        account_id = f"A{next_account:05d}"
+        member_type = "academic" if rng_p.random() < 0.2 else "firm"
+        tier = "standard" if member_type == "academic" else rng_p.choice(
+            ["standard", "small_firm", "nonprofit"], p=[0.45, 0.35, 0.2])
+        first_seen = date(int(rng_p.integers(2014, AS_OF.year + 1)), int(rng_p.integers(1, 13)), 1)
+        new_accounts.append(dict(
+            account_id=account_id, account_name=f"Organization {next_account:04d}",
+            member_type=member_type, dues_tier=tier,
+            region=rng_p.choice(REGIONS, p=[0.35, 0.25, 0.25, 0.15]),
+            original_join_date=None, created_at=tsp(first_seen),
+        ))
+        people = []
+        for _ in range(int(np.clip(rng_p.lognormal(0.5, 0.6), 1, 8))):
+            next_contact += 1
+            people.append(f"C{next_contact:06d}")
+            new_contacts.append(dict(
+                contact_id=people[-1], account_id=account_id,
+                first_name="Contact", last_name=f"{next_contact:06d}",
+                job_title=rng_p.choice(["Director", "Manager", "Principal", "Analyst", "Professor",
+                                        "Program Lead", "Vice President", "Coordinator"]),
+                created_at=tsp(first_seen), is_deleted=bool(rng_p.random() < 0.01),
+            ))
+        z, active = rng_p.normal(-0.6, 0.9), False
+        for year in range(max(first_seen.year, ACTIVITY_START.year), AS_OF.year + 1):
+            active = rng_p.random() < sigmoid((1.2 if active else -1.0) + 0.5 * z)
+            if not active:
+                continue
+            start = max(date(year, 1, 1), first_seen, ACTIVITY_START)
+            who = list(rng_p.choice(people, size=min(len(people), 1 + rng_p.binomial(2, 0.25)), replace=False))
+            r, e = engage(who, month_starts(start, min(date(year, 12, 1), AS_OF)), events, z=z)
+            regs += r
+            emails += e
+
+    contacts = pd.concat([contacts, pd.DataFrame(new_contacts)], ignore_index=True)
+    return pd.DataFrame(new_accounts), contacts, pd.DataFrame(regs), pd.DataFrame(emails)
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     accounts = make_accounts()
     contacts = make_contacts(accounts)
     memberships, reps, roles, events, regs, logins, emails = simulate(accounts, contacts)
+    prospects, contacts, prospect_regs, prospect_emails = simulate_prospects(
+        accounts, contacts, events.to_dict("records"))
+    regs = pd.concat([regs, prospect_regs], ignore_index=True)
+    emails = pd.concat([emails, prospect_emails], ignore_index=True)
 
     regs.insert(0, "registration_id", [f"R{i + 1:07d}" for i in range(len(regs))])
     logins.insert(0, "login_id", [f"L{i + 1:08d}" for i in range(len(logins))])
     emails.insert(0, "email_event_id", [f"EM{i + 1:08d}" for i in range(len(emails))])
 
     tables = {
-        "accounts": accounts.drop(columns=["size", "engagement", "join_year"]).assign(
-            original_join_date=[date(y, 7, 1) for y in accounts.join_year],
-            created_at=[ts(date(max(y, 2005), 6, 1)) for y in accounts.join_year]),
+        "accounts": pd.concat([
+            accounts.drop(columns=["size", "engagement", "join_year"]).assign(
+                original_join_date=[date(y, 7, 1) for y in accounts.join_year],
+                created_at=[ts(date(max(y, 2005), 6, 1)) for y in accounts.join_year]),
+            prospects,
+        ], ignore_index=True),
         "contacts": contacts,
         "memberships": memberships,
         "account_rep_history": reps,

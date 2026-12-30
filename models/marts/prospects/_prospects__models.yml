@@ -1,0 +1,40 @@
+version: 2
+
+models:
+  - name: prospect_snapshots
+    description: >
+      Organizations that have never been members and engaged in the 12 months before a score date,
+      with what they were doing and, once a year has passed, whether they joined.
+    tests:
+      - unique_combination:
+          arguments: {columns: ['account_id', 'score_date']}
+    columns:
+      - name: snapshot_id
+        tests: [unique, not_null]
+      - name: engaged_people
+        tests: [not_null]
+      - name: joined_within_year
+        description: 1 if the organization's first membership started within 12 months of the score date. Null until settled.
+        tests:
+          - accepted_values:
+              arguments: {values: [0, 1]}
+
+  - name: prospect_scores
+    description: >
+      Each prospect's chance of joining within a year, from how often prospects in its lookalike group joined.
+      Rates on a score date use only snapshots whose outcome was known by then.
+    columns:
+      - name: snapshot_id
+        tests: [unique, not_null]
+      - name: join_chance
+        tests: [not_null]
+      - name: join_decile
+        tests:
+          - accepted_values:
+              arguments: {values: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]}
+
+  - name: prospect_backtest
+    description: Join rates by tenth of each settled October 1 list, best first, with the share of the year's joins reached.
+    tests:
+      - unique_combination:
+          arguments: {columns: ['score_year', 'join_decile']}

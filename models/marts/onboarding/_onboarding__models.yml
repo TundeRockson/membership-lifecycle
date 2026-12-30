@@ -1,0 +1,27 @@
+version: 2
+
+models:
+  - name: onboarding_milestones
+    description: Each new member's first logins, events, newsletter clicks, second person and volunteer seat, and its first renewal outcome.
+    columns:
+      - name: membership_id
+        tests: [unique, not_null]
+      - name: renewed_first_time
+        tests:
+          - accepted_values:
+              arguments: {values: [0, 1]}
+
+  - name: onboarding_step_impact
+    description: First-renewal rates for new members who did and didn't take each early step within the onboarding window.
+    tests:
+      - unique_combination:
+          arguments: {columns: ['segment', 'step']}
+    columns:
+      - name: is_expected
+        tests: [not_null]
+
+  - name: onboarding_steps_taken
+    description: First-renewal rate by the number of early steps taken within the onboarding window.
+    tests:
+      - unique_combination:
+          arguments: {columns: ['segment', 'steps_taken']}

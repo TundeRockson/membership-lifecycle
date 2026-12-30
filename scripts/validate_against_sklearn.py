@@ -15,7 +15,7 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.preprocessing import StandardScaler
 
 TOLERANCE = 0.5e-4
-DB = Path(__file__).resolve().parents[1] / "membership_retention.duckdb"
+DB = Path(__file__).resolve().parents[1] / "membership_lifecycle.duckdb"
 
 con = duckdb.connect(str(DB), read_only=True)
 fits = con.sql("select * from main.renewal_model_fit order by model_id").df()

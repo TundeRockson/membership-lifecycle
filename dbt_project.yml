@@ -1,7 +1,7 @@
-name: membership_retention
+name: membership_lifecycle
 version: "1.0.0"
 config-version: 2
-profile: membership_retention
+profile: membership_lifecycle
 
 model-paths: ["models"]
 macro-paths: ["macros"]
@@ -20,9 +20,14 @@ vars:
   model_fit_steps: 600
   model_fit_step_size: 1.0
   model_fit_momentum: 0.85
+  # prospect join rates: how many settled years to learn from, and how hard small groups lean on the overall rate
+  prospect_training_years: 3
+  prospect_prior_weight: 30
+  # days after joining that count as onboarding
+  onboarding_window_days: 180
 
 models:
-  membership_retention:
+  membership_lifecycle:
     staging:
       +materialized: view
     intermediate:
@@ -35,5 +40,5 @@ models:
           +full_refresh: false
 
 seeds:
-  membership_retention:
+  membership_lifecycle:
     +schema: seeds
